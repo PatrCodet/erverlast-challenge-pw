@@ -1,0 +1,47 @@
+[package]
+name = "vision-of-language"
+version = "0.1.0"
+description = "Voice to Enriched Text Desktop App"
+authors = ["Vision of Language Team"]
+edition = "2021"
+
+[lib]
+name = "vision_of_language_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-store = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+tokio = { version = "1", features = ["full"] }
+enigo = "0.2"
+keyring = "3"
+chrono = "0.4"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+# Whisper.cpp bindings for offline transcription (requires LLVM to build)
+whisper-rs = { version = "0.13", optional = true }
+hound = "3.5"  # For WAV file reading
+dirs = "5"  # For platform-specific directories
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+whisper = ["whisper-rs"]  # Enable offline transcription (requires LLVM to build)
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
