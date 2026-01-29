@@ -2,6 +2,8 @@
 
 Eine Desktop-Anwendung, die Spracheingaben aufnimmt, transkribiert und durch KI-gestützte Verarbeitung anreichert. Das Ergebnis ist direkt nutzbar - als strukturierte Notiz, formatierte E-Mail, Aufgabenliste oder in anderen Formaten.
 
+> **Download:** [Windows Installer (v0.1.0)](https://github.com/PatrCodet/erverlast-challenge-pw/releases/tag/v0.1.0) — Setup.exe herunterladen, installieren, API-Key eintragen, fertig.
+
 ## Das Problem
 
 Im Arbeitsalltag entstehen viele Gedanken, die schnell festgehalten werden müssen - aber Tippen unterbricht den Workflow. Diese App ermöglicht es, einfach zu sprechen und ein fertig formatiertes, nutzbares Ergebnis zu erhalten.
