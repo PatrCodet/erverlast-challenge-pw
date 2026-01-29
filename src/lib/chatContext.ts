@@ -9,18 +9,27 @@ import { useJournalStore } from '@/stores/journalStore';
 import { useClipboardStore } from '@/stores/clipboardStore';
 import { useStatsStore } from '@/stores/statsStore';
 import { useContinuousRecordingStore } from '@/stores/continuousRecordingStore';
+import { loadNotes } from './notesStorage';
 
 /**
  * Builds the current app context for the AI assistant.
  * Collects data from all stores and creates a summary.
  * @returns The current app context
  */
-export function buildAppContext(): ChatContext {
+export async function buildAppContext(): Promise<ChatContext> {
   const appState = useAppStore.getState();
   const journalState = useJournalStore.getState();
   const clipboardState = useClipboardStore.getState();
   const statsState = useStatsStore.getState();
   const continuousState = useContinuousRecordingStore.getState();
+
+  // Load notes (async from Tauri/localStorage)
+  let allNotes: Awaited<ReturnType<typeof loadNotes>> = [];
+  try {
+    allNotes = await loadNotes();
+  } catch {
+    // Notes loading failed, continue without notes
+  }
 
   // Get recent history items
   const recentHistory = appState.history.slice(0, 5).map((item) => ({
@@ -47,6 +56,18 @@ export function buildAppContext(): ChatContext {
     isComplete: session.isComplete,
   }));
 
+  // Get recent notes (sorted by date descending)
+  const recentNotes = allNotes
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 5)
+    .map((note) => ({
+      title: note.title,
+      date: note.date,
+      color: note.color,
+      completed: note.completed ?? false,
+      preview: note.content.slice(0, 100),
+    }));
+
   const settings = appState.settings;
 
   return {
@@ -56,6 +77,7 @@ export function buildAppContext(): ChatContext {
     clipboardCount: clipboardState.items.length,
     sessionsCount: continuousState.sessions.length,
     templateCount: settings.templates.length,
+    notesCount: allNotes.length,
 
     // Statistics
     totalWords: statsState.stats.totalWords,
@@ -67,6 +89,7 @@ export function buildAppContext(): ChatContext {
     recentHistory,
     recentJournal,
     recentSessions,
+    recentNotes,
 
     // Current state
     currentMode: appState.selectedMode,
@@ -175,10 +198,10 @@ ${content.slice(0, 500)}${content.length > 500 ? '...\n(gekürzt)' : ''}`;
  * @param target - Which data to search (all, history, journal, clipboard)
  * @returns Search results as formatted string
  */
-export function searchAppData(
+export async function searchAppData(
   query: string,
-  target: 'all' | 'history' | 'journal' | 'clipboard' = 'all'
-): string {
+  target: 'all' | 'history' | 'journal' | 'clipboard' | 'notes' = 'all'
+): Promise<string> {
   const results: string[] = [];
   const queryLower = query.toLowerCase();
 
@@ -221,6 +244,26 @@ export function searchAppData(
       clipboardMatches.slice(0, 3).forEach((item) => {
         results.push(`- [${item.mode}]: "${item.text.slice(0, 80)}..."`);
       });
+    }
+  }
+
+  if (target === 'all' || target === 'notes') {
+    try {
+      const notes = await loadNotes();
+      const notesMatches = notes.filter(
+        (note) =>
+          note.title.toLowerCase().includes(queryLower) ||
+          note.content.toLowerCase().includes(queryLower)
+      );
+      if (notesMatches.length > 0) {
+        results.push(`**Notizen (${notesMatches.length} Treffer):**`);
+        notesMatches.slice(0, 3).forEach((note) => {
+          const status = note.completed ? '✓' : '○';
+          results.push(`- [${status}] ${note.date}: "${note.title}" - "${note.content.slice(0, 80)}..."`);
+        });
+      }
+    } catch {
+      // Notes loading failed, skip notes search
     }
   }
 

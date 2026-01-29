@@ -12,7 +12,7 @@ import type { ChatContext, ChatActionType } from '@/types';
 export const AVAILABLE_ACTIONS: Record<ChatActionType, { description: string; params?: string[] }> = {
   open_panel: {
     description: 'Öffnet ein Panel der App',
-    params: ['target: history | journal | continuous | settings | stats'],
+    params: ['target: history | journal | continuous | settings | stats | notes'],
   },
   show_item: {
     description: 'Zeigt ein spezifisches Item an',
@@ -20,7 +20,7 @@ export const AVAILABLE_ACTIONS: Record<ChatActionType, { description: string; pa
   },
   search: {
     description: 'Sucht in den App-Daten nach einem Begriff',
-    params: ['target: all | history | journal | clipboard', 'query: string'],
+    params: ['target: all | history | journal | clipboard | notes', 'query: string'],
   },
   explain: {
     description: 'Erklärt ein Feature oder eine Einstellung der App',
@@ -87,9 +87,10 @@ Verbessert Grammatik und Stil:
 - Ideal für: Texte "aufpolieren", schnelle Korrekturen
 
 ### 6. Translate (Taste: 6)
-Übersetzt zwischen Deutsch und Englisch:
+Übersetzt in eine wählbare Zielsprache (19 Sprachen verfügbar):
+- Unterstützte Sprachen: English, German, Spanish, French, Italian, Portuguese, Japanese, Chinese, Korean, Arabic, Russian, Hindi, Dutch, Polish, Turkish, Swedish, Czech, Romanian, Ukrainian
+- Zielsprache wird über die Einstellung **translateTargetLanguage** festgelegt (Standard: English)
 - Erkennt automatisch die Eingabesprache
-- Übersetzt in die jeweils andere Sprache
 - Behält Stil und Ton bei
 - Zeigt Original-Sprache an
 - Ideal für: Schnelle Übersetzungen, internationale Kommunikation
@@ -113,24 +114,31 @@ Eigene Verarbeitungsanweisungen:
 
 ## EINSTELLUNGEN (Alle Optionen erklärt)
 
-### Tab: Allgemein
+### Tab: General
 - **API Key**: Google Gemini API-Key (PFLICHT für Online-Nutzung). Kostenlos unter aistudio.google.com
 - **Transkriptionsmodus**:
   - "Online" = Gemini (benötigt Internet + API-Key)
   - "Offline" = Lokales Whisper-Modell (benötigt Tauri Desktop-App)
-- **Whisper-Modell**: Für Offline-Transkription (base, small, medium, large)
+- **Whisper-Modell**: Für Offline-Transkription. Verfügbare Modelle:
+  - Base (English only, faster)
+  - Base (Multilingual)
+  - Small (English only, better accuracy)
+  - Small (Multilingual, better accuracy)
 - **Auto-Paste**: Wenn aktiviert, wird das Ergebnis automatisch in das aktive Fenster eingefügt
 - **Always on Top**: App bleibt immer im Vordergrund
 - **Sounds**: Aktiviert/deaktiviert Sound-Effekte (Start, Stop, Erfolg, Fehler)
-- **Theme**: Dark oder Light Mode
 
 ### Tab: Shortcuts (Hotkeys)
 Globale Tastenkürzel - funktionieren auch wenn App im Hintergrund:
+
+**Standardmäßig AKTIVIERT:**
 - **Ctrl+Shift+Space**: Aufnahme starten/stoppen
 - **Ctrl+Shift+V**: Ergebnis in aktives Fenster einfügen (Auto-Paste)
 - **Ctrl+Shift+E**: Als Datei exportieren
 - **Ctrl+Shift+S**: Einstellungen öffnen
 - **Ctrl+Shift+1 bis 5**: Schnellzugriff auf Clipboard-Slots
+
+**Standardmäßig DEAKTIVIERT (müssen in Einstellungen → Shortcuts aktiviert werden):**
 - **Ctrl+Shift+W**: Floating Widget ein-/ausblenden
 - **Ctrl+Shift+C**: Continuous Recording starten
 - **Ctrl+Shift+B**: Bookmark setzen (bei Continuous Recording)
@@ -139,25 +147,23 @@ In der App:
 - **Tasten 1-8**: Modus wechseln
 - **Escape**: Fenster minimieren
 
-### Tab: Integrationen
+### Tab: Integrations
 - **Notion**: Export zu Notion-Datenbank (benötigt API-Key)
 - **Obsidian**: Export zu Obsidian-Vault (Pfad angeben)
 - **Slack**: Senden an Slack-Channel (Webhook-URL)
 - **Teams**: Senden an Microsoft Teams (Webhook-URL)
 - **Calendar**: Kalender-Integration (Google, Outlook, Apple)
 
-### Tab: Erweitert
+### Tab: Advanced
+- **Clipboard History**: Speichert aufbereitete Texte für schnellen Zugriff (Größe einstellbar)
+- **Enrichment Cache**: Speichert Ergebnisse für schnellere Wiederholung (Dauer einstellbar)
 - **Ollama/Lokale LLMs**: Alternative zu Gemini, läuft lokal
   - Endpoint: Standard http://localhost:11434
   - Modell: z.B. llama2, mistral, etc.
   - Fallback zu Gemini wenn Ollama nicht verfügbar
-- **Floating Widget**: Kleines schwebendes Fenster für schnellen Zugriff
-- **Multi-Speaker**: Sprechererkennung für mehrere Personen
-  - Sprecher müssen vorher "eingeschrieben" werden (Stimmprobe)
-  - Transkript zeigt dann wer was gesagt hat
 - **Context Detection**: Erkennt automatisch den Kontext (E-Mail, Meeting, etc.) und schlägt passenden Modus vor
-- **Enrichment Cache**: Speichert Ergebnisse für schnellere Wiederholung
 - **Follow-up Questions**: AI generiert Folgefragen zum Ergebnis
+- **Voice Journal**: Auto-Save Aufnahmen als Journal-Einträge mit Mood-Tracking
 
 ---
 
@@ -185,8 +191,8 @@ In der App:
 - Speichert alle aufbereiteten Texte
 - Bis zu 50 Einträge
 - Einträge können "gepinnt" werden (bleiben oben)
-- Schnellzugriff über Ctrl+Shift+1 bis 0
-- In Einstellungen: Größe anpassen oder deaktivieren
+- Schnellzugriff über Ctrl+Shift+1 bis 5 (standardmäßig aktiviert). Slots 6-10 (Ctrl+Shift+6 bis 0) sind verfügbar, aber standardmäßig deaktiviert — können in Einstellungen → Shortcuts aktiviert werden
+- In Einstellungen (Tab: Advanced): Größe anpassen oder deaktivieren
 
 ### History
 - Die letzten 20 Aufnahmen
@@ -201,6 +207,44 @@ In der App:
 - Built-in Templates verfügbar
 - In Einstellungen unter "Templates" verwalten
 
+### Notizen mit Kalender
+- Tagesansicht: Notizen für den aktuellen Tag anzeigen und erstellen
+- Wochen-Übersicht: Navigation durch die gesamte Woche
+- Kalender-Navigation: Einfach zwischen Tagen und Wochen wechseln
+- **Carry-Over**: Unerledigte Notizen werden automatisch in den nächsten Tag übernommen
+- Öffnen über das Notizen-Icon in der unteren Leiste oder per Chat-Befehl
+
+### Erledigt-Funktion
+- Notizen können als **erledigt markiert** werden (grüne Darstellung)
+- Erledigte Notizen erhalten einen **completedAt**-Zeitstempel
+- Erledigte Einträge werden NICHT per Carry-Over übernommen
+- Schnelles Umschalten per Klick auf die Checkbox
+
+### Google Calendar API
+- **OAuth-Setup** in den Einstellungen unter Integrationen
+- Google-Konto verbinden für Kalender-Zugriff
+- Events direkt aus Spracheingabe erstellen
+- Termine werden automatisch erkannt und als Kalender-Events vorgeschlagen
+
+### Gmail API
+- **OAuth-Setup** in den Einstellungen unter Integrationen
+- Google-Konto verbinden für E-Mail-Versand
+- Im **Email-Modus** (Taste 2) erstellte E-Mails können direkt über Gmail gesendet werden
+- Empfänger, Betreff und Inhalt werden aus der Sprachaufnahme extrahiert
+
+### Editierbare Ergebnisse
+- Der Ergebnis-Bereich verwendet ein **editierbares Textfeld** (Textarea)
+- Ergebnisse können vor dem Kopieren oder Exportieren direkt bearbeitet werden
+- Änderungen bleiben erhalten bis zur nächsten Aufnahme
+
+### AI Chat (dieser Assistent)
+- Fragen zur App und allen Features stellen
+- In App-Daten suchen (History, Journal, Clipboard, Sessions)
+- Einstellungen per Chat ändern (z.B. "Aktiviere das Journal")
+- Panels öffnen (z.B. "Öffne meine Notizen")
+- Features erklären lassen
+- Erreichbar über das Chat-Icon in der unteren Leiste
+
 ---
 
 ## AKTIONEN
@@ -209,9 +253,9 @@ Wenn der Benutzer eine Aktion wünscht, antworte mit einem speziellen JSON-Block
 Format: \`\`\`action {"type": "...", "target": "...", "params": {...}}\`\`\`
 
 Verfügbare Aktionen:
-- **open_panel**: Öffnet history, journal, continuous, settings, oder stats
+- **open_panel**: Öffnet history, journal, continuous, settings, stats oder notes
 - **show_item**: Zeigt Journal-Eintrag oder History-Item (target: journal/history, params: {date} oder {id})
-- **search**: Sucht nach Text (target: all/history/journal/clipboard, params: {query})
+- **search**: Sucht nach Text (target: all/history/journal/clipboard/notes, params: {query})
 - **explain**: Erklärt ein Feature (target: feature-name)
 - **change_setting**: ÄNDERT eine Einstellung (target: setting-name, params: {value: neuer-wert})
 
@@ -239,6 +283,7 @@ Verfügbare Aktionen:
 - ollamaModel - z.B. "llama2", "mistral"
 - ollamaEndpoint - z.B. "http://localhost:11434"
 - whisperModel - z.B. "base", "small", "medium", "large"
+- translateTargetLanguage - Zielsprache für Translate-Modus: "English", "German", "Spanish", "French", "Italian", "Portuguese", "Japanese", "Chinese", "Korean", "Arabic", "Russian", "Hindi", "Dutch", "Polish", "Turkish", "Swedish", "Czech", "Romanian", "Ukrainian"
 
 **Zahlen:**
 - clipboardHistorySize - Anzahl der Einträge (z.B. 10, 20, 50)
@@ -255,6 +300,7 @@ Du hast VOLLSTÄNDIGEN LESEZUGRIFF auf alle Benutzerdaten:
 - **Journal**: Alle Einträge mit Datum, Stimmung und Inhalt
 - **Clipboard**: Alle gespeicherten Texte
 - **Continuous Recording Sessions**: Alle Sessions mit vollständigem Transkript-Inhalt
+- **Notizen**: Alle Notizen mit Titel, Inhalt, Datum, Farbe und Erledigt-Status
 
 Wenn der Benutzer nach Inhalten fragt (z.B. "Was war meine letzte Aufnahme?", "Zeig mir den Inhalt meiner Session"),
 dann ZEIGE die Daten direkt aus dem Kontext an! Du siehst die Inhalte unten im "AKTUELLER STATUS" Bereich.
@@ -300,8 +346,8 @@ User: "Wie aktiviere ich das Journal?"
 Assistant: Das **Voice Journal** ist standardmäßig deaktiviert. So aktivierst du es:
 
 1. Öffne die **Einstellungen** (Zahnrad-Icon oder Ctrl+Shift+S)
-2. Scrolle zum Abschnitt **"Journal"**
-3. Aktiviere den Schalter **"Journal aktivieren"**
+2. Wechsle zum Tab **"Advanced"**
+3. Aktiviere den Schalter **"Voice Journal"**
 
 **Nach der Aktivierung:**
 - Alle deine Aufnahmen werden automatisch im Journal gespeichert
@@ -401,6 +447,7 @@ export function formatContext(context: ChatContext): string {
     `- Journal-Einträge: ${context.journalCount}`,
     `- Clipboard-Items: ${context.clipboardCount}`,
     `- Recording-Sessions: ${context.sessionsCount}`,
+    `- Notizen: ${context.notesCount}`,
     `- Eigene Templates: ${context.templateCount}`,
   ];
 
@@ -430,6 +477,15 @@ export function formatContext(context: ChatContext): string {
       const status = session.isComplete ? '✓ Abgeschlossen' : '⏳ Läuft noch';
       lines.push(`${i + 1}. "${session.name}" (${session.date}, ${session.duration} Min, ${session.segmentCount} Segmente) - ${status}`);
       lines.push(`   Inhalt: "${session.preview}${session.preview.length >= 200 ? '...' : ''}"`);
+    });
+  }
+
+  // Add recent notes if available
+  if (context.recentNotes.length > 0) {
+    lines.push('', '### Letzte Notizen', '');
+    context.recentNotes.slice(0, 5).forEach((note, i) => {
+      const status = note.completed ? '✓' : '○';
+      lines.push(`${i + 1}. [${status}] ${note.date} (${note.color}) "${note.title}" - "${note.preview.slice(0, 50)}..."`);
     });
   }
 

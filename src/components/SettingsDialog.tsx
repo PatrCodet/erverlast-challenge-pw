@@ -193,27 +193,30 @@ export function SettingsDialog() {
 
   return (
     <>
-      {/* Backdrop — rendered outside AnimatePresence so it's removed from DOM immediately */}
-      {isSettingsOpen && (
-        <div
-          onClick={handleClose}
-          className="fixed inset-0 bg-black/50 z-40"
-        />
-      )}
-
       <AnimatePresence>
         {isSettingsOpen && (
-          <motion.div
-            key="settings-dialog"
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="settings-title"
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 50 }}
-            className="fixed inset-x-4 bottom-4 top-auto max-h-[85vh] bg-dark-800 rounded-2xl border border-dark-600 shadow-2xl z-50 overflow-hidden flex flex-col"
-          >
+          <>
+            {/* Backdrop */}
+            <motion.div
+              key="settings-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={handleClose}
+              className="fixed inset-0 bg-black/50 z-40"
+            />
+
+            <motion.div
+              key="settings-dialog"
+              ref={dialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="settings-title"
+              initial={{ opacity: 0, y: 50 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 50, pointerEvents: 'none' as const }}
+              className="fixed inset-x-4 bottom-4 top-auto max-h-[85vh] bg-dark-800 rounded-2xl border border-dark-600 shadow-2xl z-50 overflow-hidden flex flex-col"
+            >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-dark-700">
               <h2 id="settings-title" className="text-lg font-semibold text-dark-100">Settings</h2>
@@ -834,7 +837,8 @@ export function SettingsDialog() {
                 {isSaving ? 'Saving...' : 'Save Settings'}
               </button>
             </div>
-          </motion.div>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
 

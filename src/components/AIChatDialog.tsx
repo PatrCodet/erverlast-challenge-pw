@@ -147,8 +147,8 @@ export function AIChatDialog() {
   };
 
   // Handle action execution
-  const handleExecuteAction = (action: ChatAction, messageId: string) => {
-    executeAction(action, messageId);
+  const handleExecuteAction = async (action: ChatAction, messageId: string) => {
+    await executeAction(action, messageId);
   };
 
   // Handle clear chat

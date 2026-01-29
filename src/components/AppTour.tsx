@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronLeft,
@@ -14,6 +15,8 @@ import {
   Radio,
   Settings,
   HelpCircle,
+  StickyNote,
+  MessageCircle,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/appStore';
 
@@ -41,7 +44,7 @@ const TOUR_STEPS: TourStep[] = [
     title: 'Aufnahme starten',
     description: 'Der große Button startet und stoppt die Aufnahme. Klicke einmal zum Starten, nochmal zum Stoppen. Die pulsierenden Ringe zeigen deine Lautstärke.',
     icon: Mic,
-    position: 'right',
+    position: 'bottom',
   },
   {
     id: 'result-display',
@@ -49,7 +52,7 @@ const TOUR_STEPS: TourStep[] = [
     title: 'Ergebnis-Bereich',
     description: 'Hier erscheint dein aufbereiteter Text nach der Verarbeitung. Du kannst ihn kopieren, bearbeiten oder exportieren.',
     icon: FileText,
-    position: 'left',
+    position: 'bottom',
   },
   {
     id: 'history-button',
@@ -76,6 +79,22 @@ const TOUR_STEPS: TourStep[] = [
     position: 'top',
   },
   {
+    id: 'notes-button',
+    selector: '[data-tour="notes-button"]',
+    title: 'Notizen',
+    description: 'Dein Notizen-Panel mit Kalender-Tagesansicht und Wochen-Übersicht. Unerledigte Notizen werden automatisch in den nächsten Tag übernommen (Carry-Over). Markiere Einträge als erledigt mit einem Klick.',
+    icon: StickyNote,
+    position: 'top',
+  },
+  {
+    id: 'ai-chat-button',
+    selector: '[data-tour="ai-chat-button"]',
+    title: 'AI Assistent',
+    description: 'Dein persönlicher AI-Assistent. Stelle Fragen zur App, suche in deinen Daten, ändere Einstellungen per Chat oder lass dir Features erklären.',
+    icon: MessageCircle,
+    position: 'top',
+  },
+  {
     id: 'settings-button',
     selector: '[data-tour="settings-button"]',
     title: 'Einstellungen',
@@ -93,155 +112,123 @@ const TOUR_STEPS: TourStep[] = [
   },
 ];
 
-interface Rect {
-  x: number;
-  y: number;
+interface SpotlightRect {
+  top: number;
+  left: number;
   width: number;
   height: number;
 }
 
 export function AppTour() {
   const { isTourActive, currentTourStep, endTour, nextTourStep, prevTourStep } = useAppStore();
-  const [targetRect, setTargetRect] = useState<Rect | null>(null);
-  const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
+  const [spotlightRect, setSpotlightRect] = useState<SpotlightRect | null>(null);
+  const [tooltipPos, setTooltipPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
+  const [mounted, setMounted] = useState(false);
   const observerRef = useRef<ResizeObserver | null>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
 
   const currentStep = TOUR_STEPS[currentTourStep];
   const isFirstStep = currentTourStep === 0;
   const isLastStep = currentTourStep === TOUR_STEPS.length - 1;
 
-  // Calculate element position and update tooltip
+  // Ensure portal target exists (client-side only)
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const updatePosition = useCallback(() => {
     if (!currentStep) return;
 
     const element = document.querySelector(currentStep.selector);
     if (!element) {
-      console.warn(`Tour element not found: ${currentStep.selector}`);
+      console.warn(`[AppTour] Element not found: ${currentStep.selector}`);
       return;
     }
 
     const rect = element.getBoundingClientRect();
     const padding = 8;
 
-    const targetRect = {
-      x: rect.x - padding,
-      y: rect.y - padding,
+    const newRect: SpotlightRect = {
+      top: rect.top - padding,
+      left: rect.left - padding,
       width: rect.width + padding * 2,
       height: rect.height + padding * 2,
     };
 
-    setTargetRect(targetRect);
+    setSpotlightRect(newRect);
 
-    // Calculate tooltip position with smart positioning
-    const tooltipWidth = 320;
-    const tooltipHeight = 200;
-    const gap = 20;
-    const viewportPadding = 16;
+    // Measure the actual tooltip dimensions, fall back to estimates
+    const tooltipEl = tooltipRef.current;
+    const tooltipWidth = tooltipEl ? tooltipEl.offsetWidth : 320;
+    const tooltipHeight = tooltipEl ? tooltipEl.offsetHeight : 220;
+    const gap = 16;
+    const vPad = 12;
 
-    // Helper to check if tooltip overlaps with target
-    const checkOverlap = (tx: number, ty: number): boolean => {
-      const tooltipRect = { x: tx, y: ty, width: tooltipWidth, height: tooltipHeight };
-      return !(
-        tooltipRect.x + tooltipRect.width < targetRect.x ||
-        tooltipRect.x > targetRect.x + targetRect.width ||
-        tooltipRect.y + tooltipRect.height < targetRect.y ||
-        tooltipRect.y > targetRect.y + targetRect.height
-      );
-    };
+    // Available space in each direction
+    const spaceTop = rect.top - gap - vPad;
+    const spaceBottom = window.innerHeight - rect.top - rect.height - gap - vPad;
+    const spaceLeft = rect.left - gap - vPad;
+    const spaceRight = window.innerWidth - rect.left - rect.width - gap - vPad;
 
-    // Helper to calculate position for each direction
-    const getPosition = (position: 'top' | 'bottom' | 'left' | 'right') => {
-      let x = 0;
-      let y = 0;
-
-      switch (position) {
-        case 'top':
-          x = rect.x + rect.width / 2 - tooltipWidth / 2;
-          y = rect.y - tooltipHeight - gap;
-          break;
-        case 'bottom':
-          x = rect.x + rect.width / 2 - tooltipWidth / 2;
-          y = rect.y + rect.height + gap;
-          break;
-        case 'left':
-          x = rect.x - tooltipWidth - gap;
-          y = rect.y + rect.height / 2 - tooltipHeight / 2;
-          break;
-        case 'right':
-          x = rect.x + rect.width + gap;
-          y = rect.y + rect.height / 2 - tooltipHeight / 2;
-          break;
-      }
-
-      // Clamp to viewport
-      x = Math.max(viewportPadding, Math.min(x, window.innerWidth - tooltipWidth - viewportPadding));
-      y = Math.max(viewportPadding, Math.min(y, window.innerHeight - tooltipHeight - viewportPadding));
-
-      return { x, y };
-    };
-
-    // Check if position fits in viewport without overlap
-    const fitsInViewport = (position: 'top' | 'bottom' | 'left' | 'right'): boolean => {
-      switch (position) {
-        case 'top':
-          return rect.y - tooltipHeight - gap >= viewportPadding;
-        case 'bottom':
-          return rect.y + rect.height + tooltipHeight + gap <= window.innerHeight - viewportPadding;
-        case 'left':
-          return rect.x - tooltipWidth - gap >= viewportPadding;
-        case 'right':
-          return rect.x + rect.width + tooltipWidth + gap <= window.innerWidth - viewportPadding;
+    // Determine best vertical/horizontal placement
+    const preferredPos = currentStep.position;
+    type Dir = 'top' | 'bottom' | 'left' | 'right';
+    const fits = (dir: Dir): boolean => {
+      switch (dir) {
+        case 'top': return spaceTop >= tooltipHeight;
+        case 'bottom': return spaceBottom >= tooltipHeight;
+        case 'left': return spaceLeft >= tooltipWidth;
+        case 'right': return spaceRight >= tooltipWidth;
       }
     };
 
-    // Priority order for positions
-    const preferredPosition = currentStep.position;
-    const allPositions: Array<'top' | 'bottom' | 'left' | 'right'> = ['bottom', 'top', 'right', 'left'];
-
-    // Put preferred position first
-    const orderedPositions = [
-      preferredPosition,
-      ...allPositions.filter(p => p !== preferredPosition)
-    ];
-
-    // Find first position that fits
-    let finalPosition = getPosition(preferredPosition);
-
-    for (const pos of orderedPositions) {
-      if (fitsInViewport(pos)) {
-        const candidatePos = getPosition(pos);
-        if (!checkOverlap(candidatePos.x, candidatePos.y)) {
-          finalPosition = candidatePos;
-          break;
-        }
+    // Try preferred, then fallbacks
+    const fallbackOrder: Dir[] = ['top', 'bottom', 'left', 'right'];
+    let chosenDir: Dir = preferredPos;
+    if (!fits(preferredPos)) {
+      for (const dir of fallbackOrder) {
+        if (fits(dir)) { chosenDir = dir; break; }
       }
     }
 
-    // If all positions overlap, at least ensure we're not directly on top
-    // Place it at the bottom of the viewport if element is in upper half, top otherwise
-    if (checkOverlap(finalPosition.x, finalPosition.y)) {
-      const elementCenterY = rect.y + rect.height / 2;
-      const viewportCenterY = window.innerHeight / 2;
+    let x = 0;
+    let y = 0;
 
-      if (elementCenterY < viewportCenterY) {
-        // Element is in upper half, place tooltip at bottom
-        finalPosition.y = Math.max(rect.y + rect.height + gap, window.innerHeight - tooltipHeight - viewportPadding);
-      } else {
-        // Element is in lower half, place tooltip at top
-        finalPosition.y = Math.min(rect.y - tooltipHeight - gap, viewportPadding);
-      }
+    switch (chosenDir) {
+      case 'top':
+        x = rect.left + rect.width / 2 - tooltipWidth / 2;
+        y = rect.top - tooltipHeight - gap;
+        break;
+      case 'bottom':
+        x = rect.left + rect.width / 2 - tooltipWidth / 2;
+        y = rect.top + rect.height + gap;
+        break;
+      case 'left':
+        x = rect.left - tooltipWidth - gap;
+        y = rect.top + rect.height / 2 - tooltipHeight / 2;
+        break;
+      case 'right':
+        x = rect.left + rect.width + gap;
+        y = rect.top + rect.height / 2 - tooltipHeight / 2;
+        break;
     }
 
-    setTooltipPosition(finalPosition);
+    // Clamp to visible area
+    x = Math.max(vPad, Math.min(x, window.innerWidth - tooltipWidth - vPad));
+    y = Math.max(vPad, Math.min(y, window.innerHeight - tooltipHeight - vPad));
+
+    setTooltipPos({ left: x, top: y });
   }, [currentStep]);
 
-  // Update position when step changes or window resizes
+  // Position on step change, resize, scroll
   useEffect(() => {
     if (!isTourActive) return;
 
+    // Initial position
     updatePosition();
+    // Second pass after render to use measured tooltip size
+    const raf = requestAnimationFrame(updatePosition);
 
-    // Set up resize observer
     const element = currentStep ? document.querySelector(currentStep.selector) : null;
     if (element) {
       observerRef.current = new ResizeObserver(updatePosition);
@@ -252,13 +239,14 @@ export function AppTour() {
     window.addEventListener('scroll', updatePosition, true);
 
     return () => {
+      cancelAnimationFrame(raf);
       observerRef.current?.disconnect();
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
   }, [isTourActive, currentTourStep, currentStep, updatePosition]);
 
-  // Handle keyboard navigation
+  // Keyboard navigation
   useEffect(() => {
     if (!isTourActive) return;
 
@@ -266,15 +254,9 @@ export function AppTour() {
       if (e.key === 'Escape') {
         endTour();
       } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
-        if (isLastStep) {
-          endTour();
-        } else {
-          nextTourStep();
-        }
+        if (isLastStep) endTour(); else nextTourStep();
       } else if (e.key === 'ArrowLeft') {
-        if (!isFirstStep) {
-          prevTourStep();
-        }
+        if (!isFirstStep) prevTourStep();
       }
     };
 
@@ -282,79 +264,96 @@ export function AppTour() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isTourActive, isFirstStep, isLastStep, endTour, nextTourStep, prevTourStep]);
 
-  if (!isTourActive || !currentStep) return null;
+  if (!isTourActive || !currentStep || !mounted) return null;
 
   const Icon = currentStep.icon;
 
-  return (
+  // Render via portal into document.body to escape any CSS context from <main>
+  const tourContent = (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100]" aria-modal="true" role="dialog">
-        {/* SVG Overlay with Spotlight */}
-        <motion.svg
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="absolute inset-0 w-full h-full pointer-events-none"
-          style={{ zIndex: 100 }}
-        >
-          <defs>
-            <mask id="spotlight-mask">
-              <rect width="100%" height="100%" fill="white" />
-              {targetRect && (
-                <motion.rect
-                  initial={{ opacity: 0 }}
-                  animate={{
-                    x: targetRect.x,
-                    y: targetRect.y,
-                    width: targetRect.width,
-                    height: targetRect.height,
-                    opacity: 1,
-                  }}
-                  transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                  fill="black"
-                  rx="12"
-                />
-              )}
-            </mask>
-          </defs>
-          <rect
-            width="100%"
-            height="100%"
-            fill="rgba(0, 0, 0, 0.80)"
-            mask="url(#spotlight-mask)"
-            className="pointer-events-auto"
-            onClick={endTour}
-          />
-        </motion.svg>
+      <div
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 99999,
+        }}
+        aria-modal="true"
+        role="dialog"
+      >
+        {/* Click-catcher: dismiss tour on outside click */}
+        <div
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }}
+          onClick={endTour}
+        />
 
-        {/* Highlight Border */}
-        {targetRect && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{
-              opacity: 1,
-              scale: 1,
-              x: targetRect.x,
-              y: targetRect.y,
-              width: targetRect.width,
-              height: targetRect.height,
+        {/* Spotlight: box-shadow creates the dark overlay with a hole */}
+        {/* Using transform:translate for positioning — most reliable method */}
+        {spotlightRect && (
+          <div
+            style={{
+              position: 'absolute',
+              zIndex: 1,
+              top: 0,
+              left: 0,
+              width: spotlightRect.width,
+              height: spotlightRect.height,
+              transform: `translate(${spotlightRect.left}px, ${spotlightRect.top}px)`,
+              borderRadius: '12px',
+              boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.80)',
+              pointerEvents: 'none',
+              transition: 'transform 0.3s ease, width 0.3s ease, height 0.3s ease',
             }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="absolute rounded-xl border-2 border-accent-400 pointer-events-none"
-            style={{ zIndex: 101 }}
+          />
+        )}
+
+        {/* Highlight border around target */}
+        {spotlightRect && (
+          <div
+            style={{
+              position: 'absolute',
+              zIndex: 2,
+              top: 0,
+              left: 0,
+              width: spotlightRect.width,
+              height: spotlightRect.height,
+              transform: `translate(${spotlightRect.left}px, ${spotlightRect.top}px)`,
+              borderRadius: '12px',
+              border: '2px solid #60a5fa',
+              pointerEvents: 'none',
+              transition: 'transform 0.3s ease, width 0.3s ease, height 0.3s ease',
+            }}
           >
-            {/* Pulse Animation */}
-            <div className="absolute inset-0 rounded-xl border-2 border-accent-400 animate-ping opacity-50" />
-          </motion.div>
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '12px',
+                border: '2px solid #60a5fa',
+                opacity: 0.5,
+              }}
+              className="animate-ping"
+            />
+          </div>
         )}
 
         {/* Tooltip */}
         <motion.div
+          ref={tooltipRef}
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', damping: 25, stiffness: 300, delay: 0.1 }}
-          className="absolute w-80 bg-dark-800/95 backdrop-blur-xl border border-dark-600 rounded-2xl shadow-2xl overflow-hidden"
-          style={{ zIndex: 102, left: tooltipPosition.x, top: tooltipPosition.y }}
+          className="bg-dark-800/95 backdrop-blur-xl border border-dark-600 rounded-2xl shadow-2xl overflow-hidden"
+          style={{
+            position: 'absolute',
+            zIndex: 3,
+            left: tooltipPos.left,
+            top: tooltipPos.top,
+            width: '20rem',
+            maxWidth: 'calc(100vw - 1.5rem)',
+          }}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -398,7 +397,6 @@ export function AppTour() {
 
           {/* Footer */}
           <div className="flex items-center justify-between px-4 py-3 border-t border-dark-700 bg-dark-900/30">
-            {/* Step indicators */}
             <div className="flex items-center gap-1">
               {TOUR_STEPS.map((_, index) => (
                 <div
@@ -414,7 +412,6 @@ export function AppTour() {
               ))}
             </div>
 
-            {/* Navigation */}
             <div className="flex items-center gap-2">
               {!isFirstStep && (
                 <button
@@ -447,4 +444,6 @@ export function AppTour() {
       </div>
     </AnimatePresence>
   );
+
+  return createPortal(tourContent, document.body);
 }

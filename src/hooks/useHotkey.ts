@@ -97,10 +97,10 @@ export function useKeyboardShortcuts(handlers: {
         target.tagName === 'SELECT' ||
         target.isContentEditable;
 
-      // Mode shortcuts (1-7) - only when not in input fields
+      // Mode shortcuts (1-8) - only when not in input fields
       if (onModeChange && !event.ctrlKey && !event.metaKey && !event.altKey && !isInputField) {
         const key = event.key;
-        if (key >= '1' && key <= '7') {
+        if (key >= '1' && key <= '8') {
           event.preventDefault();
           onModeChange(parseInt(key, 10) - 1);
         }

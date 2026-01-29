@@ -403,6 +403,10 @@ export interface ChatContext {
   recentHistory: { mode: EnrichmentMode; timestamp: number; preview: string }[];
   recentJournal: { date: string; mood?: MoodType; preview: string }[];
   recentSessions: { name: string; date: string; duration: number; segmentCount: number; preview: string; isComplete: boolean }[];
+  recentNotes: { title: string; date: string; color: NoteColor; completed: boolean; preview: string }[];
+
+  // Data counts (continued)
+  notesCount: number;
 
   // Current state
   currentMode: EnrichmentMode;
@@ -567,7 +571,7 @@ export const ENRICHMENT_MODES: ModeConfig[] = [
     id: 'template',
     label: 'Template',
     icon: 'LayoutTemplate',
-    description: 'Apply a custom template',
+    description: 'Eigene Verarbeitungsanweisungen definieren — z.B. Meeting-Protokolle, Social-Media-Posts oder Tabellen-Extraktion',
     shortcut: '8',
   },
 ];

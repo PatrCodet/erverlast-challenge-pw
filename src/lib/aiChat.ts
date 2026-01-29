@@ -29,7 +29,7 @@ const VALID_ACTION_TYPES = ['open_panel', 'show_item', 'search', 'explain', 'cha
 /**
  * Valid panel targets for open_panel action.
  */
-const VALID_PANELS = ['history', 'journal', 'continuous', 'settings', 'stats'] as const;
+const VALID_PANELS = ['history', 'journal', 'continuous', 'settings', 'stats', 'notes'] as const;
 
 /**
  * Valid settings that can be changed via chat.
@@ -58,6 +58,7 @@ const CHANGEABLE_SETTINGS: Record<string, 'boolean' | 'string' | 'number'> = {
   ollamaModel: 'string',
   ollamaEndpoint: 'string',
   whisperModel: 'string',
+  translateTargetLanguage: 'string',
   // Number settings
   clipboardHistorySize: 'number',
   continuousSegmentDuration: 'number',
@@ -87,6 +88,7 @@ const SETTING_LABELS: Record<string, string> = {
   ollamaModel: 'Ollama Modell',
   ollamaEndpoint: 'Ollama Endpoint',
   whisperModel: 'Whisper Modell',
+  translateTargetLanguage: 'Translate Zielsprache',
   clipboardHistorySize: 'Clipboard History Größe',
   continuousSegmentDuration: 'Segment-Dauer (Sekunden)',
   enrichmentCacheTTL: 'Cache TTL (Tage)',
@@ -114,7 +116,7 @@ export async function sendChatMessage(
 
   try {
     // Build context
-    const appContext = buildAppContext();
+    const appContext = await buildAppContext();
     const contextStr = formatContext(appContext);
 
     // Build full system prompt with context
@@ -246,7 +248,7 @@ export function parseAction(response: string): ChatAction | undefined {
  * @param messageId - The message ID containing the action
  * @returns Result message or undefined
  */
-export function executeAction(action: ChatAction, messageId: string): string | undefined {
+export async function executeAction(action: ChatAction, messageId: string): Promise<string | undefined> {
   const chatStore = useChatStore.getState();
   const appStore = useAppStore.getState();
   const journalStore = useJournalStore.getState();
@@ -278,6 +280,9 @@ export function executeAction(action: ChatAction, messageId: string): string | u
             break;
           case 'stats':
             statsStore.setIsOpen(true);
+            break;
+          case 'notes':
+            appStore.setIsNotesOpen(true);
             break;
         }
 
@@ -321,9 +326,9 @@ export function executeAction(action: ChatAction, messageId: string): string | u
 
       case 'search': {
         const query = (action.params?.query as string) || '';
-        const target = (action.target as 'all' | 'history' | 'journal' | 'clipboard') || 'all';
+        const target = (action.target as 'all' | 'history' | 'journal' | 'clipboard' | 'notes') || 'all';
 
-        const results = searchAppData(query, target);
+        const results = await searchAppData(query, target);
         chatStore.markActionExecuted(messageId);
 
         // Add search results as a follow-up message

@@ -108,8 +108,8 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget libssl-dev libg
 
 ### 1. Repository klonen
 ```bash
-git clone <repository-url>
-cd everlast
+git clone https://github.com/PatrCodet/erverlast-challenge-pw.git
+cd erverlast-challenge-pw
 ```
 
 ### 2. Dependencies installieren
@@ -148,14 +148,31 @@ Die Installer werden erstellt in:
 
 ## Tastenkürzel
 
+### Standardmäßig aktiviert (global)
+
 | Kürzel | Aktion |
 |--------|--------|
 | `Ctrl+Shift+Space` | Aufnahme starten/stoppen |
 | `Ctrl+Shift+V` | Auto-Paste ins aktive Fenster |
 | `Ctrl+Shift+E` | Ergebnis exportieren |
 | `Ctrl+Shift+S` | Einstellungen öffnen |
+| `Ctrl+Shift+1` bis `5` | Clipboard-Slot abrufen |
+
+### In der App
+
+| Kürzel | Aktion |
+|--------|--------|
 | `1` - `8` | Enrichment-Modus wechseln |
 | `Escape` | Fenster minimieren |
+
+### Standardmäßig deaktiviert (in Settings → Shortcuts aktivierbar)
+
+| Kürzel | Aktion |
+|--------|--------|
+| `Ctrl+Shift+C` | Continuous Recording starten |
+| `Ctrl+Shift+B` | Bookmark setzen (Continuous Recording) |
+| `Ctrl+Shift+W` | Floating Widget ein-/ausblenden |
+| `Ctrl+Shift+6` bis `0` | Clipboard-Slots 6-10 |
 
 ## Optionale Features einrichten
 
